@@ -8,8 +8,6 @@ test:
 	tox
 docs:
 	tox -e docs
-all-checks:
-	tox -e lint,pylint,mypy,mypy-test,test-lazy-imports,py37,py310,poetry-check,twine-check,docs
 
 .PHONY: showvars tag-release prepare-release
 showvars:
