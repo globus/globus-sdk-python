@@ -63,6 +63,7 @@ class ConnectorTable:
         ("BOX", "Box", "7c100eae-40fe-11e9-95a3-9cb6d0d9fd63"),
         ("CEPH", "Ceph", "1b6374b0-f6a4-4cf7-a26f-f262d9c6ca72"),
         ("DROPBOX", "Dropbox", "49b00fd6-63f1-48ae-b27f-d8af4589f876"),
+        ("GFARM", "Gfarm", "2aba8e4c-38ae-4658-a090-6278bba95a29"),
         (
             "GOOGLE_CLOUD_STORAGE",
             "Google Cloud Storage",
@@ -83,6 +84,7 @@ class ConnectorTable:
     BOX: t.ClassVar[GlobusConnectServerConnector]
     CEPH: t.ClassVar[GlobusConnectServerConnector]
     DROPBOX: t.ClassVar[GlobusConnectServerConnector]
+    GFARM: t.ClassVar[GlobusConnectServerConnector]
     GOOGLE_CLOUD_STORAGE: t.ClassVar[GlobusConnectServerConnector]
     GOOGLE_DRIVE: t.ClassVar[GlobusConnectServerConnector]
     HPSS: t.ClassVar[GlobusConnectServerConnector]
