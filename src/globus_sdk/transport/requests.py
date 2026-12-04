@@ -103,11 +103,10 @@ class RequestsTransport:
         verify_ssl: bool | str | pathlib.Path | None = None,
         http_timeout: float | None = None,
     ) -> None:
-        import requests
-
         from ._no_cookies import NoCookiesPolicy
+        from ._no_netrc import NoNetrcSession
 
-        self.session = requests.Session()
+        self.session = NoNetrcSession()
         self.session.cookies.set_policy(NoCookiesPolicy())
         self.verify_ssl = config.get_ssl_verify(verify_ssl)
         self.http_timeout = config.get_http_timeout(http_timeout)
