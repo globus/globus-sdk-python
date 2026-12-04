@@ -94,11 +94,18 @@ class GlobusApp(metaclass=abc.ABCMeta):
             t.Mapping[str, str | Scope | t.Iterable[str | Scope]] | None
         ) = None,
         config: GlobusAppConfig = DEFAULT_CONFIG,
+        transport: RequestsTransport | None = None,
     ) -> None:
         self.app_name = app_name
         self.config = config
         self._token_validation_error_handling_enabled = True
         self._resources_to_close: list[Closable] = []
+
+        # All clients created by the app share one transport.
+        # The app only closes it if it created it here.
+        if transport is None:
+            transport = RequestsTransport()
+            self._resources_to_close.append(transport)
 
         self.client_id, self._login_client = self._resolve_client_info(
             app_name=self.app_name,
@@ -106,6 +113,7 @@ class GlobusApp(metaclass=abc.ABCMeta):
             client_id=client_id,
             client_secret=client_secret,
             login_client=login_client,
+            transport=transport,
         )
         self._scope_requirements = self._resolve_scope_requirements(scope_requirements)
 
@@ -120,7 +128,7 @@ class GlobusApp(metaclass=abc.ABCMeta):
         # create a consent client for token validation
         # this client won't be ready for immediate use, but will have the app attached
         # at the end of init
-        consent_client = AuthClient(environment=config.environment)
+        consent_client = AuthClient(environment=config.environment, transport=transport)
         self._resources_to_close.append(consent_client)
 
         # create the requisite token storage for the app, with validation based on
@@ -174,6 +182,7 @@ class GlobusApp(metaclass=abc.ABCMeta):
         login_client: AuthLoginClient | None,
         client_id: uuid.UUID | str | None,
         client_secret: str | None,
+        transport: RequestsTransport,
     ) -> tuple[uuid.UUID | str, AuthLoginClient]:
         """
         Extracts a client_id and login_client from GlobusApp initialization parameters,
@@ -213,7 +222,7 @@ class GlobusApp(metaclass=abc.ABCMeta):
         elif client_id:
             # User provided an explicit client_id, construct a login client
             login_client = self._initialize_login_client(
-                app_name, config, client_id, client_secret
+                app_name, config, client_id, client_secret, transport
             )
             self._resources_to_close.append(login_client)
             return client_id, login_client
@@ -231,6 +240,7 @@ class GlobusApp(metaclass=abc.ABCMeta):
         config: GlobusAppConfig,
         client_id: uuid.UUID | str,
         client_secret: str | None,
+        transport: RequestsTransport,
     ) -> AuthLoginClient:
         """
         Initializes and returns an AuthLoginClient to be used in authorization requests.
