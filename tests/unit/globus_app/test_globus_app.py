@@ -39,9 +39,11 @@ from globus_sdk.token_storage import (
     JSONTokenStorage,
     MemoryTokenStorage,
     NotExpiredValidator,
+    ScopeRequirementsValidator,
     SQLiteTokenStorage,
     TokenStorageData,
 )
+from globus_sdk.transport import RequestsTransport
 
 
 def _mock_token_data_by_rs(
@@ -713,3 +715,69 @@ def test_app_close_debug_logs_closure_of_resources(caplog):
         "closing resource of type ValidatingTokenStorage for "
         "UserApp(app_name='test-app')"
     ) in caplog.text
+
+
+def _get_consent_client(app):
+    (validator,) = (
+        v
+        for v in app.token_storage.validators
+        if isinstance(v, ScopeRequirementsValidator)
+    )
+    return validator.consent_client
+
+
+@pytest.mark.parametrize(
+    "app_class, kwargs",
+    (
+        pytest.param(UserApp, {}, id="native"),
+        pytest.param(
+            UserApp,
+            {
+                "client_secret": "x",
+                "config": GlobusAppConfig(login_redirect_uri="x"),
+            },
+            id="confidential-user",
+        ),
+        pytest.param(ClientApp, {"client_secret": "x"}, id="client"),
+    ),
+)
+def test_app_passes_transport_to_internally_created_clients(app_class, kwargs):
+    transport = RequestsTransport()
+    app = app_class("x", client_id="x", transport=transport, **kwargs)
+
+    assert app._login_client.transport is transport
+    assert _get_consent_client(app).transport is transport
+
+
+def test_app_does_not_close_passed_transport():
+    transport = RequestsTransport()
+    app = UserApp("x", client_id="x", transport=transport)
+
+    with mock.patch.object(transport, "close") as transport_close:
+        app.close()
+
+    transport_close.assert_not_called()
+
+    transport.close()  # cleanup
+
+
+def test_app_shares_and_closes_default_transport():
+    app = UserApp("x", client_id="x")
+    transport = app._login_client.transport
+    assert _get_consent_client(app).transport is transport
+
+    with mock.patch.object(transport, "close") as transport_close:
+        app.close()
+
+    transport_close.assert_called_once()
+
+    transport.close()  # cleanup
+
+
+def test_app_does_not_replace_transport_of_passed_login_client():
+    login_client = NativeAppAuthClient("x")
+    original_transport = login_client.transport
+
+    UserApp("x", login_client=login_client, transport=RequestsTransport())
+
+    assert login_client.transport is original_transport
