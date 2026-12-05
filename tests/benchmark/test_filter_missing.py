@@ -1,36 +1,59 @@
 import copy
+import dataclasses
 
 import pytest
 
 from globus_sdk.testing import get_response_set
 from globus_sdk.transport.representation_providers import RequestsRepresentationProvider
 
+# we're going to build a tree-like data structure ("nodes" are dicts)
+# we want each test to handle a workload that is sufficient so that small tests are less
+# sensitive to noise, as described in terms of the "number of nodes"
+MIN_WORKLOAD_SIZE = 1_000
+
+
+@dataclasses.dataclass
+class NestedEncodingParam:
+    width: int
+    depth: int
+
+    @property
+    def approx_node_count(self) -> int:
+        if self.width == 1:
+            return self.depth
+        return self.width**self.depth
+
+    @property
+    def n_iterations(self) -> int:
+        return max(1, MIN_WORKLOAD_SIZE // self.approx_node_count)
+
+    def __str__(self) -> str:
+        return f"{self.width}w-{self.depth}d-x{self.n_iterations}"
+
 
 @pytest.mark.parametrize(
-    ("width", "depth"),
+    "nesting",
     (
         # Note that the expected number of objects is roughly "WIDTH raised to DEPTH"
         # so relatively modest numbers like 5x10 = 5 to the 10th = 9.7 million.
         # Be careful to build wide-but-shallow or deep-but-narrow trees.
-        #
-        # Experientially, the 1x1 benchmark is so fast that it actually starts to
-        # measure noise -- e.g., from memory layout in CPython being perturbed.
-        # Therefore it is omitted and we start at the modest 1x5 and 5x1 shapes.
-        pytest.param(5, 1, id="5w-1d"),
-        pytest.param(1, 5, id="1w-5d"),
-        pytest.param(1, 1000, id="1w-1000d"),
-        pytest.param(5, 5, id="5w-5d"),
-        pytest.param(10, 5, id="10w-5d"),
+        NestedEncodingParam(1, 1),
+        NestedEncodingParam(5, 1),
+        NestedEncodingParam(1, 5),
+        NestedEncodingParam(1, 1000),
+        NestedEncodingParam(5, 5),
+        NestedEncodingParam(10, 5),
     ),
+    ids=str,
 )
-def test_deeply_nested_object_encoding(benchmark, depth, width):
+def test_deeply_nested_object_encoding(benchmark, nesting):
     data = {}
-    for _ in range(depth):
+    for _ in range(nesting.depth):
         data = {
             # significant optimization: if we're building something really deep with
             # width=1 we don't need to deepcopy
-            f"nested{i}": data if width == 1 else copy.deepcopy(data)
-            for i in range(width)
+            f"nested{i}": data if nesting.width == 1 else copy.deepcopy(data)
+            for i in range(nesting.width)
         }
 
     provider = RequestsRepresentationProvider()
@@ -39,7 +62,13 @@ def test_deeply_nested_object_encoding(benchmark, depth, width):
     params = {}
     headers = {}
 
-    benchmark(provider.encode, method, url, params, data, headers)
+    n = nesting.n_iterations
+
+    def _encode_n_times():
+        for _ in range(n):
+            provider.encode(method, url, params, data, headers)
+
+    benchmark(_encode_n_times)
 
 
 # Use known response objects as "typical" JSON blobs.
