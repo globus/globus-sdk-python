@@ -90,6 +90,107 @@ def test_access_token_authorizer_factory_expired_access_token():
         factory.get_authorizer("rs1")
 
 
+def test_access_token_authorizer_factory_caches_expiration():
+    initial_response = make_mock_token_response()
+    expires_at = initial_response.by_resource_server["rs1"]["expires_at_seconds"]
+    mock_token_storage = _make_mem_token_storage()
+    mock_token_storage.store_token_response(initial_response)
+    factory = AccessTokenAuthorizerFactory(token_storage=mock_token_storage)
+
+    assert factory._cached_authorizer_expiration == {}
+    factory.get_authorizer("rs1")
+    assert factory._cached_authorizer_expiration == {"rs1": expires_at}
+
+
+def test_access_token_authorizer_factory_does_not_cache_expiration_on_error():
+    mock_token_storage = _make_mem_token_storage()
+    factory = AccessTokenAuthorizerFactory(token_storage=mock_token_storage)
+
+    with pytest.raises(MissingTokenError):
+        factory.get_authorizer("rs1")
+    assert factory._cached_authorizer_expiration == {}
+    assert factory._authorizer_cache == {}
+
+
+def test_access_token_authorizer_factory_rebuilds_authorizer_after_expiration():
+    initial_response = make_mock_token_response()
+    expires_at = initial_response.by_resource_server["rs1"]["expires_at_seconds"]
+    mock_token_storage = _make_mem_token_storage()
+    mock_token_storage.store_token_response(initial_response)
+    factory = AccessTokenAuthorizerFactory(token_storage=mock_token_storage)
+
+    authorizer1 = factory.get_authorizer("rs1")
+
+    # new tokens are written to storage without going through the factory
+    # (e.g., by another process sharing the same token storage)
+    new_response = make_mock_token_response(token_number=2)
+    new_expires_at = expires_at + 7200
+    new_response.by_resource_server["rs1"]["expires_at_seconds"] = new_expires_at
+    mock_token_storage.store_token_response(new_response)
+
+    # before expiration, the cached authorizer is reused
+    assert factory.get_authorizer("rs1") is authorizer1
+
+    # after expiration, a new authorizer is built from the current storage contents
+    with mock.patch("time.time", return_value=expires_at + 1):
+        authorizer2 = factory.get_authorizer("rs1")
+    assert authorizer2 is not authorizer1
+    assert authorizer2.get_authorization_header() == "Bearer rs1_access_token_2"
+    assert factory._cached_authorizer_expiration == {"rs1": new_expires_at}
+
+
+def test_access_token_authorizer_factory_cached_authorizer_expires():
+    initial_response = make_mock_token_response()
+    expires_at = initial_response.by_resource_server["rs1"]["expires_at_seconds"]
+    mock_token_storage = _make_mem_token_storage(validators=(NotExpiredValidator(),))
+    mock_token_storage.store_token_response(initial_response)
+    factory = AccessTokenAuthorizerFactory(token_storage=mock_token_storage)
+
+    factory.get_authorizer("rs1")
+
+    # once the token expires, the cached authorizer is evicted and the
+    # validator rejects the stored (expired) token
+    with mock.patch("time.time", return_value=expires_at + 1):
+        with pytest.raises(ExpiredTokenError):
+            factory.get_authorizer("rs1")
+    assert factory._authorizer_cache == {}
+    assert factory._cached_authorizer_expiration == {}
+
+
+def test_access_token_authorizer_factory_clear_cache_clears_expiration():
+    response = make_mock_token_response()
+    response.by_resource_server["rs2"] = {
+        **response.by_resource_server["rs1"],
+        "resource_server": "rs2",
+        "scope": "rs2:all",
+        "access_token": "rs2_access_token_1",
+    }
+    mock_token_storage = _make_mem_token_storage()
+    mock_token_storage.store_token_response(response)
+    factory = AccessTokenAuthorizerFactory(token_storage=mock_token_storage)
+
+    factory.get_authorizer("rs1")
+    factory.get_authorizer("rs2")
+    assert set(factory._cached_authorizer_expiration) == {"rs1", "rs2"}
+
+    # clearing a single resource server only drops its entry
+    factory.clear_cache("rs1")
+    assert set(factory._cached_authorizer_expiration) == {"rs2"}
+    assert set(factory._authorizer_cache) == {"rs2"}
+
+    # clearing with no arguments drops everything
+    factory.get_authorizer("rs1")
+    factory.clear_cache()
+    assert factory._cached_authorizer_expiration == {}
+    assert factory._authorizer_cache == {}
+
+    # storing a new token response also drops everything
+    factory.get_authorizer("rs1")
+    factory.store_token_response_and_clear_cache(make_mock_token_response(2))
+    assert factory._cached_authorizer_expiration == {}
+    assert factory._authorizer_cache == {}
+
+
 def test_refresh_token_authorizer_factory(mock_client_factory):
     initial_response = make_mock_token_response()
     mock_token_storage = _make_mem_token_storage(

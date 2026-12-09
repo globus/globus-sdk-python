@@ -145,8 +145,7 @@ class AccessTokenAuthorizerFactory(AuthorizerFactory[AccessTokenAuthorizer]):
 
         if resource_server in self._cached_authorizer_expiration:
             if self._cached_authorizer_expiration[resource_server] < time.time():
-                del self._cached_authorizer_expiration[resource_server]
-                del self._authorizer_cache[resource_server]
+                self.clear_cache(resource_server)
 
         return super().get_authorizer(resource_server)
 
@@ -160,6 +159,9 @@ class AccessTokenAuthorizerFactory(AuthorizerFactory[AccessTokenAuthorizer]):
             resource server has expired
         """
         token_data = self.token_storage.get_token_data(resource_server)
+        self._cached_authorizer_expiration[resource_server] = (
+            token_data.expires_at_seconds
+        )
         return AccessTokenAuthorizer(token_data.access_token)
 
 
