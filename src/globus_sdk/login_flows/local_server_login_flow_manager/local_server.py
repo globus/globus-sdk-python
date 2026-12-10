@@ -22,7 +22,13 @@ from urllib.parse import parse_qsl, urlparse
 from . import html_files
 from .errors import LocalServerLoginError
 
-_IS_WINDOWS = os.name == "nt"
+# On Windows, CPython 3.13 and below require a loop
+# because CTRL-C cannot break out of a `Queue().get()` call.
+# This variable and its usage can be removed
+# when CPython 3.14 is the lowest-supported Python version.
+_POLL_FOR_CTRL_C = False
+if sys.version_info < (3, 14):
+    _POLL_FOR_CTRL_C = os.name == "nt"
 
 DEFAULT_HTML_TEMPLATE = Template(
     importlib.resources.files(html_files)
@@ -74,6 +80,7 @@ class RedirectHTTPServer(HTTPServer):
     """
 
     WAIT_TIMEOUT = timedelta(minutes=15)
+    _POLL_INTERVAL = timedelta(seconds=1)
 
     def __init__(
         self,
@@ -99,17 +106,18 @@ class RedirectHTTPServer(HTTPServer):
         self._auth_code_queue.put_nowait(code)
 
     def wait_for_code(self) -> str | BaseException:
-        # Windows needs special handling as blocking prevents ctrl-c interrupts
-        if _IS_WINDOWS:
-            deadline = time.time() + self.WAIT_TIMEOUT.total_seconds()
-            while time.time() < deadline:
+        if _POLL_FOR_CTRL_C:
+            deadline = time.monotonic() + self.WAIT_TIMEOUT.total_seconds()
+            while (remaining := (deadline - time.monotonic())) > 0:
+                timeout = min(remaining, self._POLL_INTERVAL.total_seconds())
                 try:
-                    return self._auth_code_queue.get()
+                    return self._auth_code_queue.get(timeout=timeout)
                 except queue.Empty:
-                    time.sleep(1)
+                    pass
         else:
+            timeout = self.WAIT_TIMEOUT.total_seconds()
             try:
-                return self._auth_code_queue.get(block=True, timeout=3600)
+                return self._auth_code_queue.get(timeout=timeout)
             except queue.Empty:
                 pass
         raise LocalServerLoginError("Login timed out. Please try again.")
