@@ -1,4 +1,4 @@
 Python Support
 --------------
 
-- Added support for Python 3.15. (:pr:`NUMBER`)
+- Added support for Python 3.15. (:pr:`1465`)
