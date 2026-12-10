@@ -1,3 +1,4 @@
+import json
 import os
 import stat
 
@@ -5,7 +6,6 @@ import pytest
 
 from globus_sdk import __version__, exc
 from globus_sdk.token_storage.legacy import SimpleJSONFileAdapter
-from tests.common import fast_json
 from tests.common.overlapping_writes import current_umask, process_umask
 
 IS_WINDOWS = os.name == "nt"
@@ -32,7 +32,7 @@ def test_store(json_file, mock_response):
     assert not adapter.file_exists()
     adapter.store(mock_response)
 
-    data = fast_json.loads(json_file.read_text())
+    data = json.loads(json_file.read_text())
     assert data["globus-sdk.version"] == __version__
     assert data["by_rs"]["resource_server_1"]["access_token"] == "access_token_1"
     assert data["by_rs"]["resource_server_2"]["access_token"] == "access_token_2"

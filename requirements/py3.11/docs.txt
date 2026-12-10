@@ -10,15 +10,15 @@ alabaster==1.0.0
     # via sphinx
 attrs==26.1.0
     # via scriv
-babel==2.18.0
+babel==2.19.0
     # via sphinx
 beautifulsoup4==4.15.0
     # via furo
-certifi==2026.7.22
+certifi==2026.11.20
     # via requests
-charset-normalizer==3.5.1
+charset-normalizer==3.5.3
     # via requests
-click==8.5.0
+click==8.5.1
     # via
     #   click-log
     #   scriv
@@ -28,7 +28,7 @@ docutils==0.22.4
     # via sphinx
 furo==2025.12.19
     # via -r .docs.in
-idna==3.20
+idna==3.21
     # via requests
 imagesize==2.0.1
     # via sphinx
@@ -36,20 +36,20 @@ jinja2==3.1.6
     # via
     #   scriv
     #   sphinx
-markdown-it-py==4.2.0
+markdown-it-py==4.3.0
     # via scriv
-markupsafe==3.0.3
+markupsafe==3.0.4
     # via jinja2
 mdurl==0.1.2
     # via markdown-it-py
-packaging==26.3
+packaging==26.4
     # via sphinx
 pygments==2.21.0
     # via
     #   accessible-pygments
     #   furo
     #   sphinx
-pyyaml==6.0.3
+pyyaml==6.0.4
     # via responses
 requests==2.34.2
     # via
@@ -60,11 +60,11 @@ responses==0.26.3
     # via -r .docs.in
 roman-numerals==4.1.0
     # via sphinx
-scriv==1.8.0
+scriv==1.8.2
     # via -r .docs.in
-snowballstemmer==3.1.1
+snowballstemmer==3.2.1
     # via sphinx
-soupsieve==2.9.2
+soupsieve==4.1.4
     # via beautifulsoup4
 sphinx==9.0.4
     # via
@@ -78,7 +78,7 @@ sphinx-basic-ng==1.0.0b2
     # via furo
 sphinx-copybutton==0.5.2
     # via -r .docs.in
-sphinx-design==0.7.0
+sphinx-design==0.8.0
     # via -r .docs.in
 sphinx-issues==6.0.0
     # via -r .docs.in
@@ -88,7 +88,7 @@ sphinxcontrib-devhelp==2.0.0
     # via sphinx
 sphinxcontrib-htmlhelp==2.1.0
     # via sphinx
-sphinxcontrib-jsmath==1.0.1
+sphinxcontrib-jsmath==2.0.0
     # via sphinx
 sphinxcontrib-qthelp==2.0.0
     # via sphinx
