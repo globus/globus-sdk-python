@@ -12,6 +12,94 @@ to a major new version of the SDK.
 
 .. scriv-insert-here
 
+.. _changelog-4.11.0:
+
+v4.11.0 (2026-12-10)
+====================
+
+Python Support
+--------------
+
+- Removed support for Python 3.9. (:pr:`1437`)
+
+- Added support for Python 3.15. (:pr:`1465`)
+
+Added
+-----
+
+- Added the ``Gfarm`` connector to the GCS ``ConnectorTable``. (:pr:`1456`)
+
+Changed
+-------
+
+- ``LocalServerLoginFlowManager`` now waits 15 minutes for a login to complete
+  on all platforms. Previously, Linux and macOS waited for 1 hour. (:pr:`1457`)
+
+Deprecated
+----------
+
+- ``FileTokenStorage.user_only_umask()`` and ``FileAdapter.user_only_umask()``
+  are deprecated and will be removed in version 5. (:pr:`1449`)
+
+  They change the umask of the whole process,
+  which is not safe when other threads are running.
+
+Fixed
+-----
+
+- ``LocalGlobusConnectServer.info_dict`` can no longer raise ``FileNotFoundError``
+  if the ``info.json`` file is removed while it is being loaded. (:pr:`1444`)
+
+- Fix a ``RuntimeError`` that can occur if a request is in-flight in one thread
+  while another thread modifies transport headers. (:pr:`1445`)
+
+- Fix a bug that allowed duplicate ``RetryConfig`` checks to accumulate. (:pr:`1446`)
+
+  This bug could be triggered by instantiating ``RetryConfig`` once
+  and passing that instance to multiple SDK clients.
+
+  ``RetryCheckCollection.register_check`` now ignores a check
+  which is already registered.
+
+- Fix session cookies being stored and sent on redirected requests. (:pr:`1447`)
+
+  Previously, the SDK would not send session cookies when making an HTTP request,
+  but if the request was subsequently redirected then session cookies could be added.
+
+  Now, ``RequestsTransport`` no longer stores cookies set by responses.
+
+- ``RequestsTransport.tune()`` and ``RetryConfig.tune()`` now restore the settings
+  even if an exception is raised. (:pr:`1448`)
+
+  Previously, an exception inside a tuned context
+  (like ``with client.transport.tune(verify_ssl=False):``)
+  would leave the modified settings configured for subsequent requests.
+
+- All file-based token storage classes create files
+  with mode ``0o600`` set directly, and do not change the process umask. (:pr:`1449`)
+
+  This avoids a thread safety issue that could cause I/O in other threads
+  to create files with an unexpected umask.
+
+- ``LocalServerLoginFlowManager`` on Windows no longer waits forever
+  if a login is never completed.
+  It now raises ``LocalServerLoginError`` after the timeout,
+  as it does on other platforms. (:pr:`1457`)
+
+- Fixed a bug that could cause a ``GlobusApp`` to continue using expired
+  access tokens. (:pr:`1463`)
+
+Security
+--------
+
+- The SDK will no longer make use of ``orjson`` when it is installed.
+
+Development
+-----------
+
+- The ``all-checks`` target in the ``Makefile`` has been removed.  This was an
+  undocumented and unused target that wasn't kept updated.
+
 .. _changelog-4.10.0:
 
 v4.10.0 (2026-10-22)

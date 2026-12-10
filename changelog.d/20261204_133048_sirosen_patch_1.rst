@@ -1,4 +1,0 @@
-Added
------
-
-- Added the ``Gfarm`` connector to the GCS ``ConnectorTable``. (:pr:`1456`)
