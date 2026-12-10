@@ -5,7 +5,6 @@ import typing as t
 import uuid
 from collections import deque
 
-from globus_sdk._internal import orjson_compat
 from globus_sdk._missing import MISSING, filter_missing
 
 if t.TYPE_CHECKING:
@@ -201,9 +200,6 @@ class RequestsJsonProvider(RequestsRepresentationProvider):
     the data.
 
     When decoding response bodies, it decodes them as JSON content.
-
-    If the ``orjson`` library is installed, it will be used to provide accelerated
-    encoding and decoding.
     """
 
     def encode(
@@ -219,36 +215,16 @@ class RequestsJsonProvider(RequestsRepresentationProvider):
         if data is not None:
             headers = {"Content-Type": "application/json", **headers}
 
-        # use `orjson` if it's available
-        if orjson_compat.ORJSON_AVAILABLE:
-            body = prepared = self._prepare_data(data)
-            if body is not None:
-                body = orjson_compat.dumps(body)
-
-            return requests.Request(
-                method,
-                url,
-                # passing both 'data' and 'json' ensures that both attributes are set,
-                # but only the 'data' will be used for the body of the prepared request
-                data=body,
-                json=prepared,
-                params=self._prepare_params(params),
-                headers=self._prepare_headers(headers),
-            )
-        else:
-            return requests.Request(
-                method,
-                url,
-                json=self._prepare_data(data),
-                params=self._prepare_params(params),
-                headers=self._prepare_headers(headers),
-            )
+        return requests.Request(
+            method,
+            url,
+            json=self._prepare_data(data),
+            params=self._prepare_params(params),
+            headers=self._prepare_headers(headers),
+        )
 
     def decode_body(self, response: requests.Response) -> t.Any:
-        if orjson_compat.ORJSON_AVAILABLE:
-            return orjson_compat.loads(response.content)
-        else:
-            return response.json()
+        return response.json()
 
 
 class RequestsHttpFormProvider(RequestsRepresentationProvider):

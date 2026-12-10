@@ -189,11 +189,9 @@ class _ParsedPYIData:
 
     def _load_statement(self, statement: ast.AST) -> None:
         if isinstance(statement, ast.ImportFrom):
-            # type ignore the possibility of 'import_from.module == None'
-            # as it's not possible from parsed code
-            module_name = (  # type: ignore[operator]
-                "." * statement.level
-            ) + statement.module
+            # Ignore the possibility of 'import_from.module == None', as it's not
+            # possible from parsed code.
+            module_name = ("." * statement.level) + (statement.module or "")
 
             for alias in statement.names:
                 attr_name = alias.name if alias.asname is None else alias.asname

@@ -1,9 +1,9 @@
+import json
 import uuid
 
 import pytest
 
 from globus_sdk.testing import get_last_request, load_response
-from tests.common import fast_json
 
 
 @pytest.mark.parametrize("use_uuid", [False, True])
@@ -20,5 +20,5 @@ def test_respond_to_web_input(flows_client, use_uuid):
 
     req = get_last_request()
     assert f"/web_inputs/{web_input_id_str}/respond" in req.url
-    sent_payload = fast_json.loads(req.body)
+    sent_payload = json.loads(req.body)
     assert sent_payload == {"response": {"value": meta["option_id"]}}

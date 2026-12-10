@@ -46,8 +46,6 @@ jobs:
               - "3.14"
             tox-post-environments:
               - "py3.10-mindeps"
-              - "py3.10-orjson"
-              - "py3.14-orjson"
               - "py3.11-sphinxext"
               - "doctest"
               - "coverage_report"
@@ -57,8 +55,6 @@ jobs:
             cpythons:
               - "3.11"
             tox-post-environments:
-              - "py3.11-sphinxext"
-              - "py3.14-orjson"
               - "doctest"
               - "coverage_report"
 
@@ -69,7 +65,6 @@ jobs:
               - "3.11"
             tox-post-environments:
               - "py3.10-mindeps"
-              - "py3.14-orjson"
               - "py3.11-sphinxext"
               - "doctest"
               - "coverage_report"
