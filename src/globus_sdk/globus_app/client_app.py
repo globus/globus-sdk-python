@@ -6,6 +6,7 @@ import uuid
 from globus_sdk import AuthLoginClient, ConfidentialAppAuthClient, GlobusSDKUsageError
 from globus_sdk.gare import GlobusAuthorizationParameters
 from globus_sdk.scopes import Scope
+from globus_sdk.transport import RequestsTransport
 
 from .app import GlobusApp
 from .authorizer_factory import ClientCredentialsAuthorizerFactory
@@ -48,6 +49,13 @@ class ClientApp(GlobusApp):
     :param scope_requirements: A mapping of resource server to initial scope
         requirements.
     :param config: A data class containing configuration parameters for the app.
+    :param transport: A :class:`~globus_sdk.transport.RequestsTransport` shared by the
+        clients which the app creates internally (the login client, if one is not
+        provided, and the client used to fetch consents). If not provided, the app
+        creates one and closes it when the app is closed; a transport which is
+        provided is not closed by the app. It is not applied to a **login_client**
+        which is passed in. The app sets the transport's ``user_agent`` from
+        **app_name**, replacing any value already set.
     """
 
     _login_client: ConfidentialAppAuthClient
@@ -64,6 +72,7 @@ class ClientApp(GlobusApp):
             t.Mapping[str, str | Scope | t.Iterable[str | Scope]] | None
         ) = None,
         config: GlobusAppConfig = DEFAULT_CONFIG,
+        transport: RequestsTransport | None = None,
     ) -> None:
         if config.login_flow_manager is not None:
             raise GlobusSDKUsageError("A ClientApp cannot use a login_flow_manager")
@@ -80,6 +89,7 @@ class ClientApp(GlobusApp):
             client_secret=client_secret,
             scope_requirements=scope_requirements,
             config=config,
+            transport=transport,
         )
 
     def _initialize_login_client(
@@ -88,6 +98,7 @@ class ClientApp(GlobusApp):
         config: GlobusAppConfig,
         client_id: uuid.UUID | str,
         client_secret: str | None,
+        transport: RequestsTransport,
     ) -> AuthLoginClient:
         if not client_secret:
             raise GlobusSDKUsageError(
@@ -100,6 +111,7 @@ class ClientApp(GlobusApp):
             client_secret=client_secret,
             app_name=app_name,
             environment=config.environment,
+            transport=transport,
         )
 
     def _initialize_authorizer_factory(self) -> None:
