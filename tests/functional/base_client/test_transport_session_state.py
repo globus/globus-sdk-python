@@ -1,14 +1,18 @@
 """
 The transport owns a ``requests.Session``, but it sends requests with
 ``session.send(request.prepare())`` and never calls ``Session.prepare_request``.
-The SDK therefore does not use the session's headers, params, auth, hooks, or cookies:
+The SDK therefore does not use the session's headers, params, auth, hooks, or cookies,
+nor credentials from a ``~/.netrc`` file:
 the transport and the client configure those things themselves.
+Proxy settings from the environment (e.g., ``HTTPS_PROXY``) are the exception:
+they are used, and these tests pin that down as well.
 
 These tests pin that behavior down, for requests which are sent directly
 and for requests which are redirected.
 """
 
 import pytest
+import requests.utils
 import responses
 
 import globus_sdk
@@ -123,6 +127,65 @@ def test_cookie_from_a_failed_attempt_is_not_sent_on_a_redirect_hop_of_the_retry
     req = get_last_request()
     assert req.url == f"{BASE_URL}/end"
     assert "Cookie" not in req.headers
+
+
+# --- credentials on redirects ---
+
+
+@pytest.fixture
+def netrc_file(tmp_path, monkeypatch):
+    netrc_path = tmp_path / "netrc"
+    content = "machine foo.api.globus.org login netrc-user password netrc-password\n"
+    netrc_path.write_text(content)
+    monkeypatch.setenv("NETRC", str(netrc_path))
+
+    # Guard against a test passing only because the fake netrc is not consulted.
+    assert requests.utils.get_netrc_auth(BASE_URL) is not None
+
+
+def test_netrc_credentials_do_not_replace_the_authorizers_on_a_redirect_hop(
+    client_class, netrc_file
+):
+    # Redirected requests must not replace the Bearer token with netrc credentials.
+    client = client_class(authorizer=globus_sdk.AccessTokenAuthorizer("sdk-token"))
+
+    req = _send(client, redirected=True)
+
+    assert req.headers["Authorization"] == "Bearer sdk-token"
+
+
+def test_authorization_is_not_sent_to_another_host_on_a_redirect(client_class):
+    # Redirected requests must drop `Authorization` headers when the host changes.
+    client = client_class(authorizer=globus_sdk.AccessTokenAuthorizer("sdk-token"))
+    _add_redirect(f"{BASE_URL}/start", f"{OTHER_URL}/end")
+    responses.add(responses.GET, f"{OTHER_URL}/end", json={})
+
+    client.get("/start")
+
+    req = get_last_request()
+    assert req.url == f"{OTHER_URL}/end"
+    assert "Authorization" not in req.headers
+
+
+# --- proxies from the environment ---
+
+
+def test_https_proxy_from_the_environment_is_used_on_a_redirect_hop(
+    client, monkeypatch
+):
+    # urllib finds and uses uppercase and lowercase variables,
+    # so all case variants must be accounted for.
+    for name in ("https_proxy", "no_proxy", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    proxy_url = "http://proxy.invalid:3128"
+    monkeypatch.setenv("HTTPS_PROXY", proxy_url)
+
+    req = _send(client, redirected=True)
+
+    # `req_kwargs` is what `requests` passed to the (mocked) network adapter,
+    # including the proxies which it chose from the environment.
+    proxies = req.req_kwargs["proxies"]
+    assert requests.utils.select_proxy(req.url, proxies) == proxy_url
 
 
 # --- other session state which is not used ---
